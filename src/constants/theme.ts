@@ -15,6 +15,10 @@ export const light = {
   primary: '#2563eb',
   danger: '#dc2626',
   hero: '#0f172a',
+  income: '#22c55e',
+  expense: '#ef4444',
+  heroText: '#ffffff',
+  heroSub: '#94a3b8',
   overlay: 'rgba(0,0,0,0.4)',
   dangerBg: '#fee2e2',
   dangerText: '#b91c1c',
@@ -34,6 +38,10 @@ export const dark: typeof light = {
   primary: '#3b82f6',
   danger: '#ef4444',
   hero: '#1e293b',
+  income: '#4ade80',
+  expense: '#f87171',
+  heroText: '#ffffff',
+  heroSub: '#94a3b8',
   overlay: 'rgba(0,0,0,0.6)',
   dangerBg: '#451a1a',
   dangerText: '#fca5a5',
@@ -50,3 +58,15 @@ export function useIsDark() {
 export function useColors(): Colors {
   return useIsDark() ? dark : light;
 }
+export const FONT_SIZE = {
+  small: 12,
+  body: 15,
+  subtitle: 18,
+  title: 22,
+};
+
+export const SPACING = {
+  sm: 8,
+  md: 16,
+  lg: 24,
+};

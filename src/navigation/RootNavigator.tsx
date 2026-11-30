@@ -8,6 +8,7 @@ import BudgetsScreen from '../screens/BudgetsScreen';
 import StatsScreen from '../screens/StatsScreen';
 import RecurringScreen from '../screens/RecurringScreen';
 import SettingsScreen from '../screens/SettingsScreen';
+import RatesScreen from '../screens/RatesScreen';
 import { useColors, useIsDark } from '../constants/theme';
 
 const Tab = createBottomTabNavigator();
@@ -39,6 +40,7 @@ export default function RootNavigator() {
         <Tab.Screen name="Bütçe" component={BudgetsScreen} options={{ tabBarIcon: icon('🎯') }} />
         <Tab.Screen name="Tekrar" component={RecurringScreen} options={{ tabBarIcon: icon('🔁') }} />
         <Tab.Screen name="Grafik" component={StatsScreen} options={{ tabBarIcon: icon('📊') }} />
+        <Tab.Screen name="Kurlar" component={RatesScreen} options={{ tabBarIcon: icon('\u{1F4B1}') }} />
         <Tab.Screen name="Yedek" component={SettingsScreen} options={{ tabBarIcon: icon('💾') }} />
       </Tab.Navigator>
     </NavigationContainer>
