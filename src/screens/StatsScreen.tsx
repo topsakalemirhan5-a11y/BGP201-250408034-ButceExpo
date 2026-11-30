@@ -11,7 +11,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { PieChart, BarChart } from 'react-native-gifted-charts';
 import { addMonths, subMonths, format } from 'date-fns';
 import { tr } from 'date-fns/locale';
-import { useBudgetStore } from '../store/useBudgetStore';
+import { useBudget } from '../context/BudgetContext';
 import { monthlySummary, spentByCategory } from '../utils/stats';
 import { formatTL } from '../utils/money';
 import { useColors, useIsDark, Colors } from '../constants/theme';
@@ -19,7 +19,7 @@ import { useColors, useIsDark, Colors } from '../constants/theme';
 const chartWidth = Dimensions.get('window').width - 64;
 
 export default function StatsScreen() {
-  const { transactions, categories } = useBudgetStore();
+  const { transactions, categories } = useBudget();
   const th = useColors();
   const isDark = useIsDark();
   const styles = useMemo(() => makeStyles(th), [th]);

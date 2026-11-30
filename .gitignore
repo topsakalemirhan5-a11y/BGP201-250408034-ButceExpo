@@ -42,3 +42,9 @@ yarn-error.*
 
 .env
 .claude/
+
+/android
+/ios
+
+/android
+/ios

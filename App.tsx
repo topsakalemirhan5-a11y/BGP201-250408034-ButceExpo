@@ -1,19 +1,17 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import RootNavigator from './src/navigation/RootNavigator';
-import { useBudgetStore } from './src/store/useBudgetStore';
+import { BudgetProvider } from './src/context/BudgetContext';
+import { ThemeProvider } from './src/context/ThemeContext';
 
 export default function App() {
-  useEffect(() => {
-    const run = () => useBudgetStore.getState().processRecurring();
-    if (useBudgetStore.persist.hasHydrated()) run();
-    const unsub = useBudgetStore.persist.onFinishHydration(run);
-    return unsub;
-  }, []);
-
   return (
     <SafeAreaProvider>
-      <RootNavigator />
+      <ThemeProvider>
+        <BudgetProvider>
+          <RootNavigator />
+        </BudgetProvider>
+      </ThemeProvider>
     </SafeAreaProvider>
   );
 }

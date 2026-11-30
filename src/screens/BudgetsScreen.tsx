@@ -10,7 +10,7 @@ import {
   Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useBudgetStore } from '../store/useBudgetStore';
+import { useBudget } from '../context/BudgetContext';
 import { spentByCategory } from '../utils/stats';
 import { formatTL, toKurus } from '../utils/money';
 import { Category } from '../types';
@@ -20,7 +20,7 @@ const palette = ['#ef4444', '#f97316', '#eab308', '#22c55e', '#14b8a6', '#3b82f6
 
 export default function BudgetsScreen() {
   const { transactions, categories, budgets, setBudget, addCategory, removeCategory } =
-    useBudgetStore();
+    useBudget();
   const th = useColors();
   const styles = useMemo(() => makeStyles(th), [th]);
 

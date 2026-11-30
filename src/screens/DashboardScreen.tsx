@@ -2,14 +2,14 @@ import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { format } from 'date-fns';
-import { useBudgetStore } from '../store/useBudgetStore';
+import { useBudget } from '../context/BudgetContext';
 import TransactionForm from '../components/TransactionForm';
 import { monthlySummary } from '../utils/stats';
 import { formatTL } from '../utils/money';
 import { useColors, Colors, FONT_SIZE, SPACING } from '../constants/theme';
 
 export default function DashboardScreen() {
-  const { transactions, categories, addTransaction, removeTransaction } = useBudgetStore();
+  const { transactions, categories, addTransaction, removeTransaction } = useBudget();
   const th = useColors();
   const styles = useMemo(() => makeStyles(th), [th]);
 

@@ -13,7 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { format } from 'date-fns';
 import { tr } from 'date-fns/locale';
-import { useBudgetStore } from '../store/useBudgetStore';
+import { useBudget } from '../context/BudgetContext';
 import { formatTL, toKurus } from '../utils/money';
 import { Transaction, TransactionType } from '../types';
 import { useColors, Colors } from '../constants/theme';
@@ -22,7 +22,7 @@ type Filter = 'all' | TransactionType;
 
 export default function TransactionsScreen() {
   const { transactions, categories, updateTransaction, removeTransaction } =
-    useBudgetStore();
+    useBudget();
   const th = useColors();
   const styles = useMemo(() => makeStyles(th), [th]);
 

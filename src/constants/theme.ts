@@ -1,5 +1,5 @@
 import { useColorScheme } from 'react-native';
-import { useThemeStore } from '../store/useThemeStore';
+import { useThemeMode } from '../context/ThemeContext';
 
 export const light = {
   bg: '#f8fafc',
@@ -51,7 +51,7 @@ export type Colors = typeof light;
 
 export function useIsDark() {
   const scheme = useColorScheme();
-  const mode = useThemeStore(s => s.mode);
+  const { mode } = useThemeMode();
   return mode === 'system' ? scheme === 'dark' : mode === 'dark';
 }
 
