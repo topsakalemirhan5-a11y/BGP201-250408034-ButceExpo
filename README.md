@@ -68,11 +68,11 @@ Firestore kuralları yalnızca oturum açmış kullanıcının kendi UID'sine ai
 
 ## Ekran görüntüleri ve demo
 
-Teslim için gerçek uygulamadan alınmış en az beş ekran görüntüsünü `docs/screenshots/` klasörüne, 2–3 dakikalık demo videosunu `docs/demo.mp4` konumuna ekleyin. Görselleri emulator veya fiziksel cihazdan alın; mockup kullanmayın. Önerilen görüntüler: giriş, ana özet, işlemler/filtre, bütçeler ve grafikler.
+Gerçek uygulamadan alınan [giriş](./docs/screenshots/01-login.png) ve [kayıt](./docs/screenshots/02-register.png) ekranları `docs/screenshots/` klasöründedir. Teslim için en az beş ekran görüntüsü gerektiğinden ana özet, işlem/filtre, bütçe ve grafik ekranlarından en az üçünü daha ekleyin. Görselleri emulator veya fiziksel cihazdan alın; mockup kullanmayın.
 
 Demo akışı: kayıt/giriş → ana ekran özeti → gelir/gider ekleme → işlem arama/filtreleme → kategori bütçe limiti → grafikler → tema ve döviz ekranı.
 
-> Bu çalışma kopyasında `docs/screenshots/` ve demo videosu henüz bulunmuyor; teslimden önce eklenmeleri gerekiyor.
+2–3 dakikalık demo videosunu `docs/demo.mp4` konumuna ekleyin. Bu çalışma kopyasında video henüz bulunmuyor.
 
 ## Kontroller
 
