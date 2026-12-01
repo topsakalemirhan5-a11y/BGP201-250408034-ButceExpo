@@ -1,116 +1,120 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
-  FlatList,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
   View,
+  Text,
+  StyleSheet,
+  FlatList,
+  ActivityIndicator,
+  RefreshControl,
+  TouchableOpacity,
 } from 'react-native';
-import { fetchUsdRates, RateItem } from '../services/ratesApi';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { fetchRatesToTry } from '../services/api';
+import { CurrencyRate } from '../types/rates';
+import { formatTL } from '../utils/money';
+import { useColors, Colors, FONT_SIZE, SPACING } from '../constants/theme';
 
 export default function RatesScreen() {
-  const [rates, setRates] = useState<RateItem[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
-  const [tick, setTick] = useState<number>(0);
+  const th = useColors();
+  const styles = useMemo(() => makeStyles(th), [th]);
 
-  const handleRetry = useCallback(() => {
+  const [rates, setRates] = useState<CurrencyRate[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async (isRefresh: boolean) => {
+    if (isRefresh) {
+      setRefreshing(true);
+    } else {
+      setLoading(true);
+    }
     setError(null);
-    setLoading(true);
-    setTick((prev) => prev + 1);
+    try {
+      const data = await fetchRatesToTry();
+      setRates(data);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Bilinmeyen bir hata oluştu');
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
   }, []);
 
   useEffect(() => {
-    let active = true;
-
-    async function fetchRates() {
-      try {
-        const items = await fetchUsdRates();
-        if (!active) return;
-        setRates(items);
-        setError(null);
-      } catch (err) {
-        if (!active) return;
-        setError(
-          err instanceof Error
-            ? err.message
-            : 'Veriler cekilirken beklenmeyen bir hata olustu.'
-        );
-      } finally {
-        if (active) {
-          setLoading(false);
-        }
-      }
-    }
-
-    void fetchRates();
-
-    return () => {
-      active = false;
-    };
-  }, [tick]);
+    load(false);
+  }, [load]);
 
   if (loading) {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator size="large" />
-        <Text style={styles.brand}>ButceExpo</Text>
-        <Text style={styles.infoText}>Kurlar yukleniyor...</Text>
-      </View>
+      <SafeAreaView style={[styles.container, styles.center]} edges={[]}>
+        <ActivityIndicator size="large" color={th.primary} />
+        <Text style={styles.info}>Kurlar yükleniyor...</Text>
+      </SafeAreaView>
     );
   }
 
   if (error) {
     return (
-      <View style={styles.center}>
-        <Text style={styles.brand}>ButceExpo</Text>
+      <SafeAreaView style={[styles.container, styles.center]} edges={[]}>
         <Text style={styles.errorText}>{error}</Text>
-        <TouchableOpacity style={styles.retryButton} onPress={handleRetry}>
-          <Text style={styles.retryText}>Tekrar Dene</Text>
+        <TouchableOpacity style={styles.retryBtn} onPress={() => load(false)}>
+          <Text style={styles.retryText}>Tekrar dene</Text>
         </TouchableOpacity>
-      </View>
+      </SafeAreaView>
     );
   }
 
   return (
-    <FlatList
-      data={rates}
-      keyExtractor={(item) => item.code}
-      contentContainerStyle={styles.list}
-      ListHeaderComponent={
-        <View style={styles.header}>
-          <Text style={styles.brand}>ButceExpo</Text>
-          <Text style={styles.subtitle}>Güncel Döviz Kurlari (1 USD)</Text>
-        </View>
-      }
-      renderItem={({ item }) => (
-        <View style={styles.row}>
-          <Text style={styles.code}>1 USD {'->'} {item.code}</Text>
-          <Text style={styles.value}>{item.rate.toFixed(2)}</Text>
-        </View>
-      )}
-    />
+    <SafeAreaView style={styles.container} edges={[]}>
+      <FlatList
+        data={rates}
+        keyExtractor={item => item.base}
+        contentContainerStyle={{ padding: SPACING.md }}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={() => load(true)} />
+        }
+        ListHeaderComponent={
+          <View style={{ marginBottom: SPACING.md }}>
+            <Text style={styles.title}>Döviz kurları</Text>
+            <Text style={styles.info}>Yenilemek için aşağı çek</Text>
+          </View>
+        }
+        ListEmptyComponent={<Text style={styles.info}>Gösterilecek kur yok</Text>}
+        renderItem={({ item }) => (
+          <View style={styles.row}>
+            <Text style={styles.code}>1 {item.base}</Text>
+            <Text style={styles.value}>{formatTL(Math.round(item.rate * 100))}</Text>
+          </View>
+        )}
+      />
+    </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20 },
-  header: { marginBottom: 8 },
-  brand: { fontSize: 22, fontWeight: '800', marginBottom: 4 },
-  subtitle: { fontSize: 14, color: '#555' },
-  infoText: { marginTop: 10, fontSize: 15 },
-  errorText: { color: '#c62828', fontSize: 15, textAlign: 'center', marginBottom: 12 },
-  retryButton: { backgroundColor: '#1e88e5', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 8 },
-  retryText: { color: '#fff', fontWeight: '600' },
-  list: { padding: 16, gap: 10 },
-  row: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    padding: 14,
-    borderRadius: 10,
-    backgroundColor: '#f3f4f6',
-  },
-  code: { fontSize: 16, fontWeight: '600' },
-  value: { fontSize: 16, fontWeight: '700' },
-});
+const makeStyles = (c: Colors) =>
+  StyleSheet.create({
+    container: { flex: 1, backgroundColor: c.bg },
+    center: { alignItems: 'center', justifyContent: 'center', padding: SPACING.lg },
+    title: { fontSize: FONT_SIZE.title, fontWeight: '700', color: c.text },
+    info: { fontSize: FONT_SIZE.small, color: c.sub, marginTop: SPACING.sm },
+    errorText: { fontSize: FONT_SIZE.body, color: c.dangerText, textAlign: 'center' },
+    retryBtn: {
+      marginTop: SPACING.md,
+      backgroundColor: c.primary,
+      paddingHorizontal: SPACING.lg,
+      paddingVertical: SPACING.sm,
+      borderRadius: 10,
+    },
+    retryText: { color: c.chipTextActive, fontWeight: '600' },
+    row: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      backgroundColor: c.card,
+      padding: SPACING.md,
+      borderRadius: 12,
+      marginBottom: SPACING.sm,
+    },
+    code: { fontSize: FONT_SIZE.body, fontWeight: '600', color: c.text },
+    value: { fontSize: FONT_SIZE.body, color: c.text },
+  });

@@ -15,6 +15,8 @@ import { useColors, Colors, FONT_SIZE, SPACING } from '../constants/theme';
 interface TransactionFormProps {
   categories: Category[];
   onSubmit: (transaction: Omit<Transaction, 'id'>) => void;
+  initial?: Transaction;
+  submitLabel?: string;
 }
 
 interface FormErrors {
@@ -36,15 +38,20 @@ const DAY_OPTIONS: { days: number; label: string }[] = [
   { days: 2, label: '2 gün önce' },
 ];
 
-export default function TransactionForm({ categories, onSubmit }: TransactionFormProps) {
+export default function TransactionForm({
+  categories,
+  onSubmit,
+  initial,
+  submitLabel = 'Ekle',
+}: TransactionFormProps) {
   const th = useColors();
   const styles = useMemo(() => makeStyles(th), [th]);
 
-  const [type, setType] = useState<TransactionType>('expense');
-  const [amount, setAmount] = useState('');
-  const [note, setNote] = useState('');
+  const [type, setType] = useState<TransactionType>(initial?.type ?? 'expense');
+  const [amount, setAmount] = useState(initial ? String(initial.amount / 100) : '');
+  const [note, setNote] = useState(initial?.note ?? '');
   const [daysAgo, setDaysAgo] = useState(0);
-  const [categoryId, setCategoryId] = useState('');
+  const [categoryId, setCategoryId] = useState(initial?.categoryId ?? '');
   const [submitted, setSubmitted] = useState(false);
 
   const visibleCategories = categories.filter(c => c.type === type);
@@ -73,12 +80,14 @@ export default function TransactionForm({ categories, onSubmit }: TransactionFor
       amount: toKurus(parseAmount(amount)),
       categoryId: selectedId,
       note: note.trim() || undefined,
-      date: subDays(new Date(), daysAgo).toISOString(),
+      date: initial ? initial.date : subDays(new Date(), daysAgo).toISOString(),
     });
-    setAmount('');
-    setNote('');
-    setDaysAgo(0);
-    setSubmitted(false);
+    if (!initial) {
+      setAmount('');
+      setNote('');
+      setDaysAgo(0);
+      setSubmitted(false);
+    }
   };
 
   return (
@@ -125,21 +134,23 @@ export default function TransactionForm({ categories, onSubmit }: TransactionFor
         error={errors.note}
       />
 
-      <View style={styles.row}>
-        {DAY_OPTIONS.map(option => (
-          <TouchableOpacity
-            key={option.days}
-            onPress={() => setDaysAgo(option.days)}
-            style={[styles.chip, daysAgo === option.days && styles.chipActive]}>
-            <Text style={daysAgo === option.days ? styles.chipTextActive : styles.chipText}>
-              {option.label}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </View>
+      {!initial && (
+        <View style={styles.row}>
+          {DAY_OPTIONS.map(option => (
+            <TouchableOpacity
+              key={option.days}
+              onPress={() => setDaysAgo(option.days)}
+              style={[styles.chip, daysAgo === option.days && styles.chipActive]}>
+              <Text style={daysAgo === option.days ? styles.chipTextActive : styles.chipText}>
+                {option.label}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      )}
 
       <TouchableOpacity style={styles.submit} onPress={handleSubmit}>
-        <Text style={styles.submitText}>Ekle</Text>
+        <Text style={styles.submitText}>{submitLabel}</Text>
       </TouchableOpacity>
     </View>
   );

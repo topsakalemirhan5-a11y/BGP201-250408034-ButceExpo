@@ -58,6 +58,7 @@ export function useIsDark() {
 export function useColors(): Colors {
   return useIsDark() ? dark : light;
 }
+
 export const FONT_SIZE = {
   small: 12,
   body: 15,

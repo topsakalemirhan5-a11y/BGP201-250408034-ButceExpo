@@ -41,3 +41,42 @@ export function validateCategory(categoryId: string, validIds: string[]): string
   }
   return null;
 }
+
+export function validateName(text: string): string | null {
+  const trimmed = text.trim();
+  if (trimmed.length < 2) {
+    return 'Ad en az 2 karakter olmalı.';
+  }
+  if (trimmed.length > 40) {
+    return 'Ad en fazla 40 karakter olabilir.';
+  }
+  return null;
+}
+
+export function validateEmail(text: string): string | null {
+  const trimmed = text.trim();
+  if (trimmed === '') {
+    return 'E-posta girmelisin.';
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+    return 'Geçerli bir e-posta gir.';
+  }
+  return null;
+}
+
+export function validatePassword(text: string): string | null {
+  if (text === '') {
+    return 'Şifre girmelisin.';
+  }
+  if (text.length < 6) {
+    return 'Şifre en az 6 karakter olmalı.';
+  }
+  return null;
+}
+
+export function validatePasswordConfirm(password: string, confirm: string): string | null {
+  if (confirm !== password) {
+    return 'Şifreler aynı değil.';
+  }
+  return null;
+}
