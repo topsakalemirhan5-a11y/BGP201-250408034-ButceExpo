@@ -38,7 +38,7 @@ Gelir ve giderleri kategorilere göre kaydetmek, aylık bütçe limitlerini taki
 
 3. `.env.example` dosyasını `.env` olarak kopyalayın ve Firebase Web uygulamanızın değerlerini girin. `.env` dosyasını depoya eklemeyin.
 4. Firebase Console'da **Authentication > Sign-in method** bölümünden **Email/Password** yöntemini etkinleştirin.
-5. Firestore veritabanı oluşturun ve kökteki `firestore.rules` kurallarını Firebase Console veya Firebase CLI üzerinden yayınlayın.
+5. Firestore veritabanı oluşturun ve kökteki `firestore.rules` kurallarını Firebase Console üzerinden yayınlayın. CLI kullanıyorsanız `firebase login` sonrasında `npx firebase-tools deploy --only firestore:rules` komutunu çalıştırın.
 6. Uygulamayı başlatın:
 
    ```sh
