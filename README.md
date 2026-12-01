@@ -68,7 +68,7 @@ Firestore kuralları yalnızca oturum açmış kullanıcının kendi UID'sine ai
 
 ## Ekran görüntüleri ve demo
 
-Gerçek uygulamadan alınan [giriş](./docs/screenshots/01-login.png) ve [kayıt](./docs/screenshots/02-register.png) ekranları `docs/screenshots/` klasöründedir. Teslim için en az beş ekran görüntüsü gerektiğinden ana özet, işlem/filtre, bütçe ve grafik ekranlarından en az üçünü daha ekleyin. Görselleri emulator veya fiziksel cihazdan alın; mockup kullanmayın.
+Gerçek uygulamadan alınan [giriş](./docs/screenshots/01-login.png), [kayıt](./docs/screenshots/02-register.png), [özet](./docs/screenshots/03-summary.png), [işlemler](./docs/screenshots/04-transactions.png), [bütçe](./docs/screenshots/05-budget.png) ve [rapor](./docs/screenshots/06-reports.png) ekranları `docs/screenshots/` klasöründedir. Görseller emulator veya fiziksel cihazdan alınmıştır; mockup değildir.
 
 Demo akışı: kayıt/giriş → ana ekran özeti → gelir/gider ekleme → işlem arama/filtreleme → kategori bütçe limiti → grafikler → tema ve döviz ekranı.
 
