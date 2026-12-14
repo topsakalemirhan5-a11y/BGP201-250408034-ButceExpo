@@ -1,5 +1,15 @@
 import React, { useMemo, useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, ScrollView } from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  ActivityIndicator,
+  ScrollView,
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import FormField from '../components/FormField';
@@ -43,6 +53,7 @@ export default function RegisterScreen({ navigation }: Props) {
     ) {
       return;
     }
+    Keyboard.dismiss();
     setLoading(true);
     try {
       await registerUser(name, email, password);
@@ -55,57 +66,70 @@ export default function RegisterScreen({ navigation }: Props) {
 
   return (
     <SafeAreaView style={styles.container}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <View style={styles.brandMark}>
-          <Text style={styles.brandSymbol}>₺</Text>
-        </View>
-        <Text style={styles.eyebrow}>YENİ BİR BAŞLANGIÇ</Text>
-        <Text style={styles.title}>Hesap oluştur</Text>
-        <Text style={styles.subtitle}>Bütçeni takip etmeye birkaç adımda başla.</Text>
+      <KeyboardAvoidingView
+        style={styles.keyboardAvoiding}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag">
+          <View style={styles.brandMark}>
+            <Text style={styles.brandSymbol}>₺</Text>
+          </View>
+          <Text style={styles.eyebrow}>YENİ BİR BAŞLANGIÇ</Text>
+          <Text style={styles.title}>Hesap oluştur</Text>
+          <Text style={styles.subtitle}>Bütçeni takip etmeye birkaç adımda başla.</Text>
 
-        <View style={styles.formCard}>
-          <FormField placeholder="Ad Soyad" value={name} onChangeText={setName} error={nameError} />
-          <FormField
-            placeholder="E-posta"
-            value={email}
-            onChangeText={setEmail}
-            keyboardType="email-address"
-            autoCapitalize="none"
-            autoCorrect={false}
-            error={emailError}
-          />
-          <FormField
-            placeholder="Şifre (en az 6 karakter)"
-            value={password}
-            onChangeText={setPassword}
-            secureTextEntry
-            autoCapitalize="none"
-            error={passwordError}
-          />
-          <FormField
-            placeholder="Şifre tekrar"
-            value={confirm}
-            onChangeText={setConfirm}
-            secureTextEntry
-            autoCapitalize="none"
-            error={confirmError}
-          />
+          <View style={styles.formCard}>
+            <FormField placeholder="Ad Soyad" value={name} onChangeText={setName} error={nameError} />
+            <FormField
+              placeholder="E-posta"
+              value={email}
+              onChangeText={setEmail}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoCorrect={false}
+              error={emailError}
+            />
+            <FormField
+              placeholder="Şifre (en az 6 karakter)"
+              value={password}
+              onChangeText={setPassword}
+              secureTextEntry
+              autoCapitalize="none"
+              error={passwordError}
+            />
+            <FormField
+              placeholder="Şifre tekrar"
+              value={confirm}
+              onChangeText={setConfirm}
+              secureTextEntry
+              autoCapitalize="none"
+              error={confirmError}
+              returnKeyType="done"
+              onSubmitEditing={handleRegister}
+            />
 
-          {!!authError && <Text style={styles.authError}>{authError}</Text>}
+            {!!authError && <Text style={styles.authError}>{authError}</Text>}
 
-          <TouchableOpacity style={styles.button} onPress={handleRegister} disabled={loading}>
-            {loading ? (
-              <ActivityIndicator color={th.chipTextActive} />
-            ) : (
-              <Text style={styles.buttonText}>Hesap oluştur</Text>
-            )}
-          </TouchableOpacity>
+            <TouchableOpacity style={styles.button} onPress={handleRegister} disabled={loading}>
+              {loading ? (
+                <ActivityIndicator color={th.chipTextActive} />
+              ) : (
+                <Text style={styles.buttonText}>Hesap oluştur</Text>
+              )}
+            </TouchableOpacity>
 
-          <TouchableOpacity onPress={() => navigation.goBack()}>
-            <Text style={styles.link}>Zaten hesabın var mı? <Text style={styles.linkStrong}>Giriş yap</Text></Text>
-          </TouchableOpacity>
-        </View>
-      </ScrollView>
+            <TouchableOpacity
+              onPress={() => {
+                Keyboard.dismiss();
+                navigation.goBack();
+              }}>
+              <Text style={styles.link}>Zaten hesabın var mı? <Text style={styles.linkStrong}>Giriş yap</Text></Text>
+            </TouchableOpacity>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -113,6 +137,7 @@ export default function RegisterScreen({ navigation }: Props) {
 const makeStyles = (c: Colors) =>
   StyleSheet.create({
     container: { flex: 1, backgroundColor: c.bg },
+    keyboardAvoiding: { flex: 1 },
     content: { flexGrow: 1, justifyContent: 'center', padding: SPACING.lg, gap: SPACING.sm },
     brandMark: { width: 58, height: 58, borderRadius: 21, backgroundColor: c.primarySoft, alignSelf: 'center', alignItems: 'center', justifyContent: 'center' },
     brandSymbol: { color: c.primary, fontSize: 30, fontWeight: '800' },

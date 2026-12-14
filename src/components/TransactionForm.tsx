@@ -76,11 +76,12 @@ export default function TransactionForm({
       return;
     }
     Keyboard.dismiss();
+    const trimmedNote = note.trim();
     onSubmit({
       type,
       amount: toKurus(parseAmount(amount)),
       categoryId: selectedId,
-      note: note.trim() || undefined,
+      ...(trimmedNote ? { note: trimmedNote } : {}),
       date: initial ? initial.date : subDays(new Date(), daysAgo).toISOString(),
     });
     if (!initial) {

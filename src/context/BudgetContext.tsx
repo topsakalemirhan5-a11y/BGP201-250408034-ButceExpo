@@ -1,24 +1,29 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Network from 'expo-network';
 import {
   collection,
   deleteDoc,
-  deleteField,
   doc,
   getDoc,
   onSnapshot,
   setDoc,
-  updateDoc,
   writeBatch,
 } from 'firebase/firestore';
 import { Budget, Category, Transaction } from '../types';
 import { DEFAULT_CATEGORIES } from '../constants/categories';
 import { db } from '../services/firebase';
 import { useAuth } from './AuthContext';
+import {
+  isPendingWrite,
+  mergePendingWrites,
+  PendingWrite,
+} from '../services/offlineSync';
 
 const LEGACY_STORAGE_KEY = 'budget-data';
 const storageKey = (uid: string) => `budget-data:${uid}`;
+const syncQueueKey = (uid: string) => `budget-sync-queue:${uid}`;
 const DATA_SCHEMA_VERSION = 2;
 
 interface StoredData {
@@ -48,6 +53,10 @@ const BudgetContext = createContext<BudgetContextValue | null>(null);
 
 function createId(): string {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+}
+
+function writeRef(uid: string, write: PendingWrite) {
+  return doc(db, 'users', uid, write.collection, write.documentId);
 }
 
 function normalizeStoredData(data: Partial<StoredData>): StoredData {
@@ -145,81 +154,247 @@ function BudgetStateProvider({ children, uid }: { children: React.ReactNode; uid
   const [data, setData] = useState<StoredData>(EMPTY_DATA);
   const [loading, setLoading] = useState(Boolean(uid));
   const [error, setError] = useState<string | null>(null);
+  const dataRef = useRef(data);
+  const queueRef = useRef<PendingWrite[]>([]);
+  const queueWritesRef = useRef<Promise<void>>(Promise.resolve());
+  const latestQueueWriteRef = useRef<Promise<void>>(Promise.resolve());
+  const queueStorageValidRef = useRef(true);
+  const onlineRef = useRef(false);
+  const cloudReadyRef = useRef(false);
+  const activeRef = useRef(false);
+  const flushingRef = useRef(false);
+  const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const flushQueueRef = useRef<() => Promise<void>>(async () => {});
+
+  const updateData = useCallback((update: (previous: StoredData) => StoredData) => {
+    const next = update(dataRef.current);
+    dataRef.current = next;
+    setData(next);
+  }, []);
+
+  const persistQueue = useCallback(() => {
+    if (!uid) return Promise.resolve();
+    const write = queueWritesRef.current.then(() =>
+      AsyncStorage.setItem(syncQueueKey(uid), JSON.stringify(queueRef.current)),
+    );
+    queueWritesRef.current = write.catch(() => {});
+    latestQueueWriteRef.current = write;
+    return write;
+  }, [uid]);
+
+  const flushQueue = useCallback(async () => {
+    if (!uid || !activeRef.current || !onlineRef.current || !cloudReadyRef.current || flushingRef.current) {
+      return;
+    }
+
+    if (retryTimerRef.current) {
+      clearTimeout(retryTimerRef.current);
+      retryTimerRef.current = null;
+    }
+    flushingRef.current = true;
+
+    try {
+      await latestQueueWriteRef.current;
+      while (
+        activeRef.current &&
+        onlineRef.current &&
+        cloudReadyRef.current &&
+        queueRef.current.length > 0
+      ) {
+        const write = queueRef.current[0];
+        const ref = writeRef(uid, write);
+        if (write.kind === 'delete') {
+          await deleteDoc(ref);
+        } else {
+          await setDoc(ref, write.data);
+        }
+        queueRef.current = queueRef.current.filter(item => item.id !== write.id);
+        await persistQueue();
+      }
+
+      if (activeRef.current && onlineRef.current) {
+        setError(
+          queueRef.current.length > 0
+            ? 'Değişiklikler eşitleniyor...'
+            : null,
+        );
+      }
+    } catch {
+      if (activeRef.current) {
+        setError('Bulut eşitlemesi başarısız oldu. Değişiklikler cihazda saklandı; yeniden denenecek.');
+        retryTimerRef.current = setTimeout(() => {
+          retryTimerRef.current = null;
+          void flushQueueRef.current();
+        }, 15000);
+      }
+    } finally {
+      flushingRef.current = false;
+    }
+  }, [persistQueue, uid]);
 
   useEffect(() => {
+    flushQueueRef.current = flushQueue;
+  }, [flushQueue]);
+
+  const enqueueWrite = useCallback(
+    (write: PendingWrite) => {
+      if (!queueStorageValidRef.current) {
+        setError('Senkronizasyon kuyruğu okunamadı; yeni değişiklikler eşitlenemiyor.');
+        return;
+      }
+      queueRef.current = [...queueRef.current, write];
+      void persistQueue().then(
+        () => {
+          void flushQueue();
+        },
+        () => {
+          if (activeRef.current) {
+            setError('Değişiklik cihaz belleğine kaydedilemedi; uygulamayı kapatmadan önce tekrar dene.');
+          }
+        },
+      );
+    },
+    [flushQueue, persistQueue],
+  );
+
+  useEffect(() => {
+    activeRef.current = Boolean(uid);
     if (!uid) return;
 
     const userId = uid;
     let active = true;
+    let cloudConnecting = false;
+    let cloudReady = false;
+    let queueLoaded = false;
     const unsubscribers: (() => void)[] = [];
+    const networkSubscription = Network.addNetworkStateListener(state => {
+      onlineRef.current = Boolean(state.isInternetReachable ?? state.isConnected);
+      if (onlineRef.current) {
+        void connectToCloud();
+      } else if (active) {
+        setError('Çevrimdışısın. Değişiklikler cihazda saklanıp bağlantı gelince eşitlenecek.');
+      }
+    });
+
+    async function connectToCloud() {
+      if (!active || !queueLoaded || !onlineRef.current) return;
+      if (cloudReady) {
+        void flushQueue();
+        return;
+      }
+      if (cloudConnecting) return;
+      cloudConnecting = true;
+      try {
+        await migrateLegacyData(userId);
+        if (!active) return;
+        cloudReady = true;
+        cloudReadyRef.current = true;
+        setError(queueRef.current.length > 0 ? 'Bekleyen değişiklikler eşitleniyor...' : null);
+
+        const ready = { transactions: false, categories: false, budgets: false };
+        const markReady = (name: keyof typeof ready) => {
+          ready[name] = true;
+          if (Object.values(ready).every(Boolean)) setLoading(false);
+        };
+
+        const subscribe = (name: keyof StoredData) => {
+          const unsubscribe = onSnapshot(
+            collection(db, 'users', userId, name),
+            snapshot => {
+              if (!active) return;
+              const cloudData = {
+                ...dataRef.current,
+                [name]: snapshot.docs.map(item => item.data()),
+              };
+              updateData(() => mergePendingWrites(cloudData, queueRef.current));
+              markReady(name);
+            },
+            () => {
+              if (!active) return;
+              setError('Bulut verisi alınamadı. Cihazdaki son kayıt gösteriliyor.');
+              setLoading(false);
+            },
+          );
+          unsubscribers.push(unsubscribe);
+        };
+        subscribe('transactions');
+        subscribe('categories');
+        subscribe('budgets');
+        void flushQueue();
+      } catch {
+        queueStorageValidRef.current = false;
+        if (active) {
+          setError('Bulut verisi hazırlanamadı. Değişiklikler cihazda saklanıp bağlantı gelince eşitlenecek.');
+          setLoading(false);
+          if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
+          retryTimerRef.current = setTimeout(() => {
+            retryTimerRef.current = null;
+            if (active && onlineRef.current && !cloudReady) void connectToCloud();
+          }, 15000);
+        }
+      } finally {
+        cloudConnecting = false;
+      }
+    }
 
     async function initialize() {
       const key = storageKey(userId);
       try {
         const raw = await AsyncStorage.getItem(key);
         if (active && raw) {
-          setData(normalizeStoredData(JSON.parse(raw) as Partial<StoredData>));
+          updateData(() => normalizeStoredData(JSON.parse(raw) as Partial<StoredData>));
         }
       } catch {
         if (active) setError('Kayıtlı cihaz verisi okunamadı.');
       }
 
       try {
-        await migrateLegacyData(userId);
+        const rawQueue = await AsyncStorage.getItem(syncQueueKey(userId));
+        if (rawQueue) {
+          const parsed: unknown = JSON.parse(rawQueue);
+          if (!Array.isArray(parsed) || !parsed.every(isPendingWrite)) {
+            throw new Error('Invalid sync queue');
+          }
+          queueRef.current = parsed;
+        }
+        queueLoaded = true;
       } catch {
         if (active) {
-          setError('Bulut verisi hazırlanamadı. Bağlantını ve Firestore kurallarını kontrol et.');
+          setError('Bekleyen eşitleme kuyruğu okunamadı. Yerel kayıtların korunması için eşitleme durduruldu.');
+          onlineRef.current = false;
           setLoading(false);
+          return;
         }
-        return;
       }
 
       if (!active) return;
+      try {
+        const state = await Network.getNetworkStateAsync();
+        onlineRef.current = Boolean(state.isInternetReachable ?? state.isConnected);
+      } catch {
+        onlineRef.current = false;
+      }
 
-      const ready = { transactions: false, categories: false, budgets: false };
-      const markReady = (name: keyof typeof ready) => {
-        ready[name] = true;
-        if (Object.values(ready).every(Boolean)) setLoading(false);
-      };
-
-      const subscribe = <T extends object>(
-        name: keyof StoredData,
-        onValue: (items: T[]) => void,
-      ) => {
-        const unsubscribe = onSnapshot(
-          collection(db, 'users', userId, name),
-          snapshot => {
-            if (!active) return;
-            onValue(snapshot.docs.map(item => item.data() as T));
-            markReady(name);
-          },
-          () => {
-            if (!active) return;
-            setError('Bulut verisi alınamadı. Cihazdaki son kayıt gösteriliyor.');
-            setLoading(false);
-          },
-        );
-        unsubscribers.push(unsubscribe);
-      };
-
-      subscribe<Transaction>('transactions', transactions =>
-        setData(previous => ({ ...previous, transactions })),
-      );
-      subscribe<Category>('categories', categories =>
-        setData(previous => ({ ...previous, categories })),
-      );
-      subscribe<Budget>('budgets', budgets =>
-        setData(previous => ({ ...previous, budgets })),
-      );
+      if (onlineRef.current) {
+        void connectToCloud();
+      } else {
+        setError('Çevrimdışısın. Değişiklikler cihazda saklanıp bağlantı gelince eşitlenecek.');
+        setLoading(false);
+      }
     }
 
     void initialize();
 
     return () => {
       active = false;
+      activeRef.current = false;
+      onlineRef.current = false;
+      cloudReadyRef.current = false;
+      networkSubscription.remove();
       unsubscribers.forEach(unsubscribe => unsubscribe());
+      if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
     };
-  }, [uid]);
+  }, [flushQueue, uid, updateData]);
 
   useEffect(() => {
     if (!uid || loading) return;
@@ -227,13 +402,6 @@ function BudgetStateProvider({ children, uid }: { children: React.ReactNode; uid
       setError('Değişiklikler cihaza kaydedilemedi.');
     });
   }, [data, loading, uid]);
-
-  const reportCloudWrite = useCallback((operation: Promise<unknown>, message: string) => {
-    operation.then(
-      () => setError(null),
-      () => setError(message),
-    );
-  }, []);
 
   const getUid = useCallback(() => {
     if (!uid) {
@@ -248,90 +416,99 @@ function BudgetStateProvider({ children, uid }: { children: React.ReactNode; uid
       const ownerUid = getUid();
       if (!ownerUid) return;
       const created = { ...transaction, id: createId() };
-      setData(previous => ({ ...previous, transactions: [created, ...previous.transactions] }));
-      reportCloudWrite(
-        setDoc(doc(db, 'users', ownerUid, 'transactions', created.id), created),
-        'İşlem cihaza eklendi ancak buluta kaydedilemedi.',
-      );
+      updateData(previous => ({ ...previous, transactions: [created, ...previous.transactions] }));
+      enqueueWrite({
+        id: createId(),
+        kind: 'set',
+        collection: 'transactions',
+        documentId: created.id,
+        data: created,
+      });
     },
-    [getUid, reportCloudWrite],
+    [enqueueWrite, getUid, updateData],
   );
 
   const updateTransaction = useCallback(
     (id: string, patch: Partial<Omit<Transaction, 'id'>>) => {
       const ownerUid = getUid();
       if (!ownerUid) return;
-      setData(previous => ({
+      const current = dataRef.current.transactions.find(item => item.id === id);
+      if (!current) return;
+      const updated = { ...current, ...patch };
+      if ('note' in patch && patch.note === undefined) delete updated.note;
+      updateData(previous => ({
         ...previous,
-        transactions: previous.transactions.map(item =>
-          item.id === id ? { ...item, ...patch } : item,
-        ),
+        transactions: previous.transactions.map(item => item.id === id ? updated : item),
       }));
-      const updates: Record<string, unknown> = { ...patch };
-      if ('note' in patch && patch.note === undefined) updates.note = deleteField();
-      reportCloudWrite(
-        updateDoc(doc(db, 'users', ownerUid, 'transactions', id), updates),
-        'İşlem değişikliği cihaza kaydedildi ancak buluta eşitlenemedi.',
-      );
+      enqueueWrite({
+        id: createId(),
+        kind: 'set',
+        collection: 'transactions',
+        documentId: id,
+        data: updated,
+      });
     },
-    [getUid, reportCloudWrite],
+    [enqueueWrite, getUid, updateData],
   );
 
   const removeTransaction = useCallback(
     (id: string) => {
       const ownerUid = getUid();
       if (!ownerUid) return;
-      setData(previous => ({
+      updateData(previous => ({
         ...previous,
         transactions: previous.transactions.filter(item => item.id !== id),
       }));
-      reportCloudWrite(
-        deleteDoc(doc(db, 'users', ownerUid, 'transactions', id)),
-        'İşlem cihazdan kaldırıldı ancak buluttan silinemedi.',
-      );
+      enqueueWrite({ id: createId(), kind: 'delete', collection: 'transactions', documentId: id });
     },
-    [getUid, reportCloudWrite],
+    [enqueueWrite, getUid, updateData],
   );
 
   const restoreTransaction = useCallback(
     (transaction: Transaction) => {
       const ownerUid = getUid();
       if (!ownerUid) return;
-      setData(previous => ({
+      updateData(previous => ({
         ...previous,
         transactions: previous.transactions.some(item => item.id === transaction.id)
           ? previous.transactions
           : [transaction, ...previous.transactions],
       }));
-      reportCloudWrite(
-        setDoc(
-          doc(db, 'users', ownerUid, 'transactions', transaction.id),
-          transaction,
-        ),
-        'İşlem cihazda geri alındı ancak buluta kaydedilemedi.',
-      );
+      enqueueWrite({
+        id: createId(),
+        kind: 'set',
+        collection: 'transactions',
+        documentId: transaction.id,
+        data: transaction,
+      });
     },
-    [getUid, reportCloudWrite],
+    [enqueueWrite, getUid, updateData],
   );
 
   const setBudget = useCallback(
     (categoryId: string, limit: number) => {
       const ownerUid = getUid();
       if (!ownerUid) return;
-      setData(previous => ({
+      updateData(previous => ({
         ...previous,
         budgets: [
           ...previous.budgets.filter(item => item.categoryId !== categoryId),
           ...(limit > 0 ? [{ categoryId, limit }] : []),
         ],
       }));
-      const budgetRef = doc(db, 'users', ownerUid, 'budgets', categoryId);
-      reportCloudWrite(
-        limit > 0 ? setDoc(budgetRef, { categoryId, limit }) : deleteDoc(budgetRef),
-        'Bütçe değişikliği cihaza kaydedildi ancak buluta eşitlenemedi.',
-      );
+      if (limit > 0) {
+        enqueueWrite({
+          id: createId(),
+          kind: 'set',
+          collection: 'budgets',
+          documentId: categoryId,
+          data: { categoryId, limit },
+        });
+      } else {
+        enqueueWrite({ id: createId(), kind: 'delete', collection: 'budgets', documentId: categoryId });
+      }
     },
-    [getUid, reportCloudWrite],
+    [enqueueWrite, getUid, updateData],
   );
 
   const addCategory = useCallback(
@@ -339,33 +516,31 @@ function BudgetStateProvider({ children, uid }: { children: React.ReactNode; uid
       const ownerUid = getUid();
       if (!ownerUid) return;
       const created = { ...category, id: 'c' + createId() };
-      setData(previous => ({ ...previous, categories: [...previous.categories, created] }));
-      reportCloudWrite(
-        setDoc(doc(db, 'users', ownerUid, 'categories', created.id), created),
-        'Kategori cihaza eklendi ancak buluta kaydedilemedi.',
-      );
+      updateData(previous => ({ ...previous, categories: [...previous.categories, created] }));
+      enqueueWrite({
+        id: createId(),
+        kind: 'set',
+        collection: 'categories',
+        documentId: created.id,
+        data: created,
+      });
     },
-    [getUid, reportCloudWrite],
+    [enqueueWrite, getUid, updateData],
   );
 
   const removeCategory = useCallback(
     (id: string) => {
       const ownerUid = getUid();
       if (!ownerUid) return;
-      setData(previous => ({
+      updateData(previous => ({
         ...previous,
         categories: previous.categories.filter(category => category.id !== id),
         budgets: previous.budgets.filter(budget => budget.categoryId !== id),
       }));
-      reportCloudWrite(
-        Promise.all([
-          deleteDoc(doc(db, 'users', ownerUid, 'categories', id)),
-          deleteDoc(doc(db, 'users', ownerUid, 'budgets', id)),
-        ]),
-        'Kategori cihazdan kaldırıldı ancak buluttan silinemedi.',
-      );
+      enqueueWrite({ id: createId(), kind: 'delete', collection: 'categories', documentId: id });
+      enqueueWrite({ id: createId(), kind: 'delete', collection: 'budgets', documentId: id });
     },
-    [getUid, reportCloudWrite],
+    [enqueueWrite, getUid, updateData],
   );
 
   const value = useMemo(

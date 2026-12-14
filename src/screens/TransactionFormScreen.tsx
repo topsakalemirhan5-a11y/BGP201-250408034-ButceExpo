@@ -1,5 +1,15 @@
 import React, { useMemo } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert } from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  Alert,
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
+} from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useBudget } from '../context/BudgetContext';
 import TransactionForm from '../components/TransactionForm';
@@ -31,6 +41,7 @@ export default function TransactionFormScreen({ route, navigation }: Props) {
   };
 
   const confirmDelete = () => {
+    Keyboard.dismiss();
     Alert.alert('Sil', 'Bu işlem silinsin mi?', [
       { text: 'Vazgeç', style: 'cancel' },
       {
@@ -55,20 +66,24 @@ export default function TransactionFormScreen({ route, navigation }: Props) {
   };
 
   return (
-    <ScrollView
+    <KeyboardAvoidingView
       style={styles.container}
-      contentContainerStyle={{ padding: SPACING.md, paddingBottom: SPACING.xl }}
-      keyboardShouldPersistTaps="handled">
-      <TransactionForm
-        categories={categories}
-        initial={existing}
-        submitLabel="Kaydet"
-        onSubmit={handleSubmit}
-      />
-      <TouchableOpacity style={styles.deleteBtn} onPress={confirmDelete}>
-        <Text style={styles.deleteText}>İşlemi sil</Text>
-      </TouchableOpacity>
-    </ScrollView>
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <ScrollView
+        contentContainerStyle={{ padding: SPACING.md, paddingBottom: SPACING.xl }}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag">
+        <TransactionForm
+          categories={categories}
+          initial={existing}
+          submitLabel="Kaydet"
+          onSubmit={handleSubmit}
+        />
+        <TouchableOpacity style={styles.deleteBtn} onPress={confirmDelete}>
+          <Text style={styles.deleteText}>İşlemi sil</Text>
+        </TouchableOpacity>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 

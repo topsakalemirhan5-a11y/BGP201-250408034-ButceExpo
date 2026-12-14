@@ -1,5 +1,13 @@
 import React, { useMemo, useState } from 'react';
-import { View, Text, StyleSheet, SectionList, TouchableOpacity, ScrollView } from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  SectionList,
+  TouchableOpacity,
+  ScrollView,
+  Keyboard,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, NavigationProp } from '@react-navigation/native';
 import { format } from 'date-fns';
@@ -158,7 +166,10 @@ export default function TransactionsScreen() {
           return (
             <TouchableOpacity
               style={styles.item}
-              onPress={() => navigation.navigate('TransactionForm', { transactionId: item.id })}>
+              onPress={() => {
+                Keyboard.dismiss();
+                navigation.navigate('TransactionForm', { transactionId: item.id });
+              }}>
               <View
                 style={[
                   styles.itemIcon,

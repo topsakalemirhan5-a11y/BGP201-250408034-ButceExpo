@@ -1,5 +1,14 @@
 import React, { useMemo } from 'react';
-import { Alert, View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import {
+  Alert,
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  KeyboardAvoidingView,
+  Platform,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { format } from 'date-fns';
 import { tr } from 'date-fns/locale';
@@ -21,105 +30,110 @@ export default function DashboardScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      <ScrollView
-        contentContainerStyle={{ padding: SPACING.md, paddingBottom: SPACING.xl }}
-        keyboardShouldPersistTaps="handled">
-        <View style={styles.header}>
-          <View>
-            <Text style={styles.eyebrow}>KİŞİSEL FİNANS</Text>
-            <Text style={styles.greeting}>Merhaba 👋</Text>
-          </View>
-          <View style={styles.monthBadge}>
-            <Text style={styles.month}>{format(new Date(), 'MMMM yyyy', { locale: tr })}</Text>
-          </View>
-        </View>
-        {!!error && (
-          <View style={styles.errorBanner}>
-            <Text style={styles.errorText}>{error}</Text>
-          </View>
-        )}
-
-        <View style={styles.card}>
-          <Text style={styles.label}>AYLIK NET BAKİYE</Text>
-          <Text style={styles.balance}>{formatTL(summary.balance)}</Text>
-          <View style={styles.row}>
-            <View style={styles.balanceMetric}>
-              <Text style={styles.label}>Gelir</Text>
-              <Text style={[styles.sub, { color: th.income }]}>{formatTL(summary.income)}</Text>
+      <KeyboardAvoidingView
+        style={styles.keyboardAvoiding}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        <ScrollView
+          contentContainerStyle={{ padding: SPACING.md, paddingBottom: SPACING.xl }}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag">
+          <View style={styles.header}>
+            <View>
+              <Text style={styles.eyebrow}>KİŞİSEL FİNANS</Text>
+              <Text style={styles.greeting}>Merhaba 👋</Text>
             </View>
-            <View style={styles.balanceMetric}>
-              <Text style={styles.label}>Gider</Text>
-              <Text style={[styles.sub, { color: th.expense }]}>{formatTL(summary.expense)}</Text>
+            <View style={styles.monthBadge}>
+              <Text style={styles.month}>{format(new Date(), 'MMMM yyyy', { locale: tr })}</Text>
             </View>
           </View>
-        </View>
+          {!!error && (
+            <View style={styles.errorBanner}>
+              <Text style={styles.errorText}>{error}</Text>
+            </View>
+          )}
 
-        <TransactionForm categories={categories} onSubmit={addTransaction} />
-
-        <View style={styles.sectionHeader}>
-          <View>
-            <Text style={styles.section}>Son işlemler</Text>
-            <Text style={styles.sectionHint}>En son kaydettiklerin</Text>
+          <View style={styles.card}>
+            <Text style={styles.label}>AYLIK NET BAKİYE</Text>
+            <Text style={styles.balance}>{formatTL(summary.balance)}</Text>
+            <View style={styles.row}>
+              <View style={styles.balanceMetric}>
+                <Text style={styles.label}>Gelir</Text>
+                <Text style={[styles.sub, { color: th.income }]}>{formatTL(summary.income)}</Text>
+              </View>
+              <View style={styles.balanceMetric}>
+                <Text style={styles.label}>Gider</Text>
+                <Text style={[styles.sub, { color: th.expense }]}>{formatTL(summary.expense)}</Text>
+              </View>
+            </View>
           </View>
-        </View>
-        {transactions.length === 0 && (
-          <Text style={styles.hint}>Henüz işlem yok. Yukarıdan ilk işlemini ekle.</Text>
-        )}
-        {transactions.slice(0, 10).map(t => {
-          const cat = categories.find(c => c.id === t.categoryId);
-          return (
-            <TouchableOpacity
-              key={t.id}
-              style={styles.item}
-              onLongPress={() =>
-                Alert.alert('İşlemi sil', 'Bu işlem kalıcı olarak silinsin mi?', [
-                  { text: 'Vazgeç', style: 'cancel' },
-                  {
-                    text: 'Sil',
-                    style: 'destructive',
-                    onPress: () => {
-                      removeTransaction(t.id);
-                      setTimeout(() => {
-                        Alert.alert(
-                          'İşlem silindi',
-                          'Bu işlemi geri almak ister misin?',
-                          [
-                            { text: 'Kapat', style: 'cancel' },
-                            {
-                              text: 'Geri al',
-                              onPress: () => restoreTransaction(t),
-                            },
-                          ],
-                        );
-                      }, 250);
+
+          <TransactionForm categories={categories} onSubmit={addTransaction} />
+
+          <View style={styles.sectionHeader}>
+            <View>
+              <Text style={styles.section}>Son işlemler</Text>
+              <Text style={styles.sectionHint}>En son kaydettiklerin</Text>
+            </View>
+          </View>
+          {transactions.length === 0 && (
+            <Text style={styles.hint}>Henüz işlem yok. Yukarıdan ilk işlemini ekle.</Text>
+          )}
+          {transactions.slice(0, 10).map(t => {
+            const cat = categories.find(c => c.id === t.categoryId);
+            return (
+              <TouchableOpacity
+                key={t.id}
+                style={styles.item}
+                onLongPress={() =>
+                  Alert.alert('İşlemi sil', 'Bu işlem kalıcı olarak silinsin mi?', [
+                    { text: 'Vazgeç', style: 'cancel' },
+                    {
+                      text: 'Sil',
+                      style: 'destructive',
+                      onPress: () => {
+                        removeTransaction(t.id);
+                        setTimeout(() => {
+                          Alert.alert(
+                            'İşlem silindi',
+                            'Bu işlemi geri almak ister misin?',
+                            [
+                              { text: 'Kapat', style: 'cancel' },
+                              {
+                                text: 'Geri al',
+                                onPress: () => restoreTransaction(t),
+                              },
+                            ],
+                          );
+                        }, 250);
+                      },
                     },
-                  },
-                ])
-              }>
-              <View style={{ flex: 1 }}>
-                <View style={styles.itemMain}>
-                  <View style={styles.itemIcon}>
-                    <Text style={styles.itemEmoji}>{cat?.icon ?? '•'}</Text>
-                  </View>
-                  <View style={styles.itemCopy}>
-                    <Text style={styles.itemTitle}>{cat?.name ?? 'Diğer'}</Text>
-                    <Text style={styles.note}>
-                      {t.note || format(new Date(t.date), 'd MMM', { locale: tr })}
-                    </Text>
+                  ])
+                }>
+                <View style={{ flex: 1 }}>
+                  <View style={styles.itemMain}>
+                    <View style={styles.itemIcon}>
+                      <Text style={styles.itemEmoji}>{cat?.icon ?? '•'}</Text>
+                    </View>
+                    <View style={styles.itemCopy}>
+                      <Text style={styles.itemTitle}>{cat?.name ?? 'Diğer'}</Text>
+                      <Text style={styles.note}>
+                        {t.note || format(new Date(t.date), 'd MMM', { locale: tr })}
+                      </Text>
+                    </View>
                   </View>
                 </View>
-              </View>
-              <Text style={[styles.amount, { color: t.type === 'income' ? th.income : th.expense }]}>
-                {t.type === 'income' ? '+' : '-'}
-                {formatTL(t.amount)}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-        {transactions.length > 0 && (
-          <Text style={styles.hint}>Silmek için işleme uzun bas</Text>
-        )}
-      </ScrollView>
+                <Text style={[styles.amount, { color: t.type === 'income' ? th.income : th.expense }]}>
+                  {t.type === 'income' ? '+' : '-'}
+                  {formatTL(t.amount)}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+          {transactions.length > 0 && (
+            <Text style={styles.hint}>Silmek için işleme uzun bas</Text>
+          )}
+        </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -127,6 +141,7 @@ export default function DashboardScreen() {
 const makeStyles = (c: Colors) =>
   StyleSheet.create({
     container: { flex: 1, backgroundColor: c.bg },
+    keyboardAvoiding: { flex: 1 },
     header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SPACING.md },
     eyebrow: { fontSize: 10, letterSpacing: 1.4, fontWeight: '700', color: c.primary },
     greeting: { fontSize: 26, fontWeight: '800', color: c.text, marginTop: 2 },

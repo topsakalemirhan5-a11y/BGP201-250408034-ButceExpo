@@ -19,7 +19,7 @@ import { formatTL, toKurus } from '../utils/money';
 import { Category } from '../types';
 import { useColors, Colors, FONT_SIZE, SPACING, RADIUS } from '../constants/theme';
 
-const palette = ['#ef4444', '#f97316', '#eab308', '#22c55e', '#14b8a6', '#3b82f6', '#a855f7', '#ec4899'];
+const palette = ['#ef4444', '#f97316', '#eab308', '#06b6d4', '#14b8a6', '#3b82f6', '#a855f7', '#ec4899'];
 
 export default function BudgetsScreen() {
   const { transactions, categories, budgets, setBudget, addCategory, removeCategory } =
@@ -58,6 +58,7 @@ export default function BudgetsScreen() {
     if (!editing) return;
     const v = parseFloat(limitText.replace(',', '.'));
     setBudget(editing.id, v > 0 ? toKurus(v) : 0);
+    Keyboard.dismiss();
     setEditing(null);
   };
 
@@ -188,8 +189,17 @@ export default function BudgetsScreen() {
         <Text style={styles.hint}>Silmek için kategoriye uzun bas</Text>
       </ScrollView>
 
-      <Modal visible={!!editing} transparent animationType="slide">
-        <View style={styles.backdrop}>
+      <Modal
+        visible={!!editing}
+        transparent
+        animationType="slide"
+        onRequestClose={() => {
+          Keyboard.dismiss();
+          setEditing(null);
+        }}>
+        <KeyboardAvoidingView
+          style={styles.backdrop}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
           <View style={styles.sheet}>
             <Text style={styles.sheetTitle}>
               {editing?.icon} {editing?.name} için aylık limit
@@ -199,12 +209,17 @@ export default function BudgetsScreen() {
               placeholder="Limit (TL), boş bırakırsan kaldırılır"
               placeholderTextColor={th.muted}
               keyboardType="decimal-pad"
+              returnKeyType="done"
               value={limitText}
               onChangeText={setLimitText}
+              onSubmitEditing={() => Keyboard.dismiss()}
             />
             <View style={styles.actions}>
               <TouchableOpacity
-                onPress={() => setEditing(null)}
+                onPress={() => {
+                  Keyboard.dismiss();
+                  setEditing(null);
+                }}
                 style={[styles.btn, { backgroundColor: th.chip }]}>
                 <Text style={[styles.btnText, { color: th.chipText }]}>Vazgeç</Text>
               </TouchableOpacity>
@@ -215,7 +230,7 @@ export default function BudgetsScreen() {
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       <Modal

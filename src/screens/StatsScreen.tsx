@@ -54,7 +54,7 @@ export default function StatsScreen() {
       items.push({
         value: monthlySummary(transactions, m).expense / 100,
         label: format(m, 'MMM', { locale: tr }),
-        frontColor: i === 0 ? th.primary : isDark ? '#2b5943' : '#b8dcca',
+        frontColor: i === 0 ? th.primary : isDark ? '#264766' : '#c5d8e9',
       });
     }
     return items;

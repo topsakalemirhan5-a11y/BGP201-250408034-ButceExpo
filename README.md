@@ -17,7 +17,7 @@ Gelir ve giderleri kategorilere göre kaydetmek, aylık bütçe limitlerini taki
 - Gelir ve gider özetleri ile grafikler
 - USD, EUR ve GBP için güncel kur bilgisi
 - Sistem, açık ve koyu tema
-- Firestore gerçek zamanlı senkronizasyonu ve çevrimdışı cihaz önbelleği
+- Firestore gerçek zamanlı senkronizasyonu, çevrimdışı değişiklik kuyruğu ve yeniden bağlantıda otomatik eşitleme
 
 ## Kullanılan teknolojiler
 
@@ -26,6 +26,7 @@ Gelir ve giderleri kategorilere göre kaydetmek, aylık bütçe limitlerini taki
 - Firebase Authentication ve Cloud Firestore
 - Frankfurter API
 - AsyncStorage, date-fns ve react-native-gifted-charts
+- Expo Network (bağlantı durumunu izleme)
 
 ## Kurulum
 
@@ -55,6 +56,8 @@ Her kullanıcının verileri kendi UID'si altında saklanır:
 - `users/{uid}/metadata/schema`
 
 Firestore kuralları yalnızca oturum açmış kullanıcının kendi UID'sine ait verilere erişmesine izin verir. İlk açılışta uygulama, eski `budgets/{uid}` dokümanını veya eski cihaz önbelleğini yeni koleksiyon yapısına taşır. Taşıma tamamlanınca eski Firestore dokümanı kaldırılır.
+
+Çevrimdışı ekleme, düzenleme ve silme işlemleri kullanıcıya özel cihaz kuyruğuna yazılır. Bağlantı yeniden kurulduğunda kuyruk sırayla Firestore'a gönderilir; uygulama yeniden başlatılsa da bekleyen işlemler korunur. Eşitleme hatası ana ekranda bildirilir ve bağlantı geldikten sonra yeniden denenir.
 
 ## Dönem projesi gereksinimleri
 
